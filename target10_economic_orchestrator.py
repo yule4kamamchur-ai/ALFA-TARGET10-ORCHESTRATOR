@@ -15,7 +15,7 @@ REPO='yule4kamamchur-ai/ALFA-TARGET10-ORCHESTRATOR'
 REPO_ID='1508186718';OWNER_ID='286479969';WORKFLOW='.github/workflows/custody-economic.yml'
 MODEL_BUILD='1d7e447d01bfcc91da925c59c735fb654671e138'
 SOURCE_BUILD='142d4b137c0a9dc8e9b486f9f6be730ee88f5ef9'
-ROLE_MODE={'bootstrap':'bootstrap-economic-witness','reserve':'one-economic-cycle',
+ROLE_MODE={'reserve':'one-economic-cycle',
            'append':'one-economic-cycle','ack':'one-economic-cycle','inspect':'inspect-economic-recovery'}
 @dataclass(frozen=True)
 class SourcePin:
@@ -34,6 +34,8 @@ def lane(env,role):
     require(mode in set(ROLE_MODE.values()) and (role=='proof' or (role in ROLE_MODE and ROLE_MODE[role]==mode)),'HOLD_ECONOMIC_ORCHESTRATOR_MODE')
     require(env.get('TARGET10_ECONOMIC_BOOTSTRAP')==('true' if mode=='bootstrap-economic-witness' else 'false'),
             'HOLD_ECONOMIC_ORCHESTRATOR_BOOTSTRAP')
+    require(mode!='bootstrap-economic-witness' and env.get('TARGET10_ECONOMIC_NEXT_SEQUENCE') in ('2','3'),
+            'HOLD_ECONOMIC_NEXT_SEQUENCE')
     return number(env,'GITHUB_RUN_ID')
 def number(env,key,*,zero=False):
     raw=env.get(key,'');require(type(raw) is str and raw.isascii() and raw.isdecimal() and len(raw)<=16 and
@@ -50,10 +52,8 @@ def model_dirs(env):
             all(Path(m.__file__).resolve().is_relative_to(model) for m in (custody.economic,public)),
             'HOLD_ECONOMIC_MODEL_BUILD')
     return str(model),str(source)
-def source_requests():
-    public.require_pair(public.APPROVED_PINS)
-    return tuple(signed.SourceRequest(r['runtime_sha'],r['build_sha'],r['run_id'],r['updated_ts'])
-                 for r in (p.receipt() for p in public.APPROVED_PINS))
+def source_requests(sequence):
+    return signed.exact_requests(sequence)
 def protected_pins(env,requests):
     issue_id=number(env,'TARGET10_ECONOMIC_ISSUE_ID');issue_num=number(env,'TARGET10_ECONOMIC_ISSUE_NUMBER')
     require(issue_id!=number(env,'TARGET10_PILOT_ISSUE_ID') and issue_num!=number(env,'TARGET10_PILOT_ISSUE_NUMBER'),
@@ -64,8 +64,8 @@ def protected_pins(env,requests):
     pins=custody.Pins(scope,issue_num,initial,MODEL_BUILD,SOURCE_BUILD,number(env,'TARGET10_CUSTODY_INSTALLATION_ID'),
                       env.get('TARGET10_CUSTODY_APP_SLUG',''))
     pins.validate()
-    origin=requests[0]
-    require(genesis(scope.repository_id,issue_id,scope.config_hash,initial,origin.source_sha,origin.source_ts,scope.branch,actor)['digest']==g,
+    origin=signed.chain_pins()[0][1].receipt()
+    require(genesis(scope.repository_id,issue_id,scope.config_hash,initial,origin['runtime_sha'],origin['updated_ts'],scope.branch,actor)['digest']==g,
             'HOLD_ECONOMIC_GENESIS_EXACT_SOURCE')
     checkpoint=custody.ExternalPin(number(env,'TARGET10_EXTERNAL_CHECKPOINT_SEQ',zero=True),
                                   env.get('TARGET10_EXTERNAL_CHECKPOINT_HEAD'),env.get('TARGET10_EXTERNAL_CHECKPOINT_ACK'))
@@ -75,18 +75,20 @@ def protected_pins(env,requests):
     return pins,checkpoint,identity
 
 def run(env,role):
-    run_id=lane(env,role);model,source=model_dirs(env);requests=source_requests()
+    run_id=lane(env,role);model,source=model_dirs(env);sequence=number(env,'TARGET10_ECONOMIC_NEXT_SEQUENCE');requests=source_requests(sequence)
     # Every role reauthenticates exact immutable source proof before private API.
     # Shared proof job is also required before any role App token is minted.
     lookup=signed.preflight(source,SourcePin(),requests)
     if role=='proof':return 'ECONOMIC_SOURCE_PAIR_VERIFIED'
     pins,checkpoint,identity=protected_pins(env,requests)
+    require(checkpoint.seq==sequence-1 or (role=='inspect' and checkpoint.seq==sequence),
+            'HOLD_ECONOMIC_NEXT_CHECKPOINT')
     custody.verify_model(model,pins)
     wire=custody.private_wire(pins,role,env.get('ECONOMIC_TOKEN',''),identity)
     client=custody.Client(pins,role,wire,identity)
     if role=='inspect':
         return custody.inspect_recovery(client,model,source,requests[-1].source_sha,checkpoint=checkpoint,receipt_lookup=lookup,approved=True)
-    latest=requests[0] if role=='bootstrap' else requests[-1]
+    latest=requests[-1]
     return custody.execute(client,model,source,run_id,latest.source_sha,latest.source_ts,
                            approved=True,receipt_lookup=lookup,checkpoint=checkpoint)
 
@@ -118,6 +120,9 @@ SAFE_HOLDS=frozenset((
     'HOLD_ECONOMIC_MODEL_PATH',
     'HOLD_ECONOMIC_OFF',
     'HOLD_ECONOMIC_ORCHESTRATOR',
+    'HOLD_ECONOMIC_NEXT_SEQUENCE',
+    'HOLD_ECONOMIC_NEXT_CHECKPOINT',
+    'HOLD_ECONOMIC_GENESIS_GIT_ANCHOR',
     'HOLD_ECONOMIC_ORCHESTRATOR_BOOTSTRAP',
     'HOLD_ECONOMIC_ORCHESTRATOR_LANE',
     'HOLD_ECONOMIC_ORCHESTRATOR_MODE',
@@ -214,7 +219,7 @@ def main():
         require(len(sys.argv)==2,'HOLD_ECONOMIC_COMMAND')
         result=run(os.environ,sys.argv[1]);require(result in RESULTS,'HOLD_ECONOMIC_RESULT')
         print(result);return 0
-    except public.DiagnosticHold as exc:
+    except (public.DiagnosticHold,signed.next_verifier.DiagnosticHold) as exc:
         # Produced only by exact immutable V5 verifier's bounded stage classifier.
         print(str(exc));return 3
     except (Hold,custody.economic.Hold) as exc:
