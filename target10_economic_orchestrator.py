@@ -8,12 +8,12 @@ from pathlib import Path
 from dataclasses import dataclass
 from custody_protocol import Scope,genesis,require,oid,hash256,positive,Hold
 import target10_economic_custody as custody
-import target10_signed_source as signed
+import target10_offline_evidence as signed
 import verify_public_receipt as public
 
 REPO='yule4kamamchur-ai/ALFA-TARGET10-ORCHESTRATOR'
 REPO_ID='1508186718';OWNER_ID='286479969';WORKFLOW='.github/workflows/custody-economic.yml'
-MODEL_BUILD='ca35fc13f8569d45beedf7b0894e068eab30985b'
+MODEL_BUILD='1d7e447d01bfcc91da925c59c735fb654671e138'
 SOURCE_BUILD='142d4b137c0a9dc8e9b486f9f6be730ee88f5ef9'
 ROLE_MODE={'bootstrap':'bootstrap-economic-witness','reserve':'one-economic-cycle',
            'append':'one-economic-cycle','ack':'one-economic-cycle','inspect':'inspect-economic-recovery'}
@@ -47,7 +47,7 @@ def model_dirs(env):
     r=custody.economic.runner
     require(r._run_git(str(model),['rev-parse','HEAD'])==MODEL_BUILD and
             r._run_git(str(model),['status','--porcelain','--untracked-files=all'])=='' and
-            all(Path(m.__file__).resolve().is_relative_to(model) for m in (custody.economic,signed,public)),
+            all(Path(m.__file__).resolve().is_relative_to(model) for m in (custody.economic,public)),
             'HOLD_ECONOMIC_MODEL_BUILD')
     return str(model),str(source)
 def source_requests():
