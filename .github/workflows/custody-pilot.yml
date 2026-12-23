@@ -1,0 +1,191 @@
+name: TARGET10 public code-only isolated custody (manual synthetic only)
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed_build:
+        description: Exact independently reviewed protected public main SHA
+        type: string
+        required: true
+      mode:
+        description: Offline checks or one explicitly approved synthetic custody run
+        type: choice
+        options: [verify-only, bootstrap-synthetic-witness, one-synthetic-cycle]
+        default: verify-only
+permissions: {}
+concurrency:
+  group: target10-isolated-synthetic-custody
+  cancel-in-progress: false
+jobs:
+  verify_only:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'yule4kamamchur-ai/ALFA-TARGET10-ORCHESTRATOR' && github.repository_id == '1508186718' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1 && github.actor_id == '286479969' && github.triggering_actor == github.actor && github.sha == inputs.reviewed_build && inputs.mode == 'verify-only'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    environment: target10-orchestrator-main
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          ref: '${{ github.sha }}'
+          persist-credentials: false
+      - name: Verify code-only contracts (no private token or API)
+        run: python3 -B -m unittest -v test_custody_protocol test_custody_pilot test_orchestrator_workflow
+  bootstrap:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'yule4kamamchur-ai/ALFA-TARGET10-ORCHESTRATOR' && github.repository_id == '1508186718' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1 && github.actor_id == '286479969' && github.triggering_actor == github.actor && github.sha == inputs.reviewed_build && vars.TARGET10_SYNTHETIC_PILOT == 'true' && vars.TARGET10_APPROVED_CUSTODY_BUILD == github.sha && inputs.mode == 'bootstrap-synthetic-witness' && vars.TARGET10_PILOT_BOOTSTRAP == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    environment: target10-orchestrator-main
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          ref: '${{ github.sha }}'
+          persist-credentials: false
+      - name: Dedicated private-custody App token (bootstrap)
+        id: custody_app
+        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        with:
+          app-id: '${{ secrets.TARGET10_CUSTODY_APP_ID }}'
+          private-key: '${{ secrets.TARGET10_CUSTODY_APP_PRIVATE_KEY }}'
+          owner: yule4kamamchur-ai
+          repositories: ALFA-TARGET10-CUSTODY
+          permission-contents: read
+          permission-issues: write
+      - name: Synthetic-only custody bootstrap (no market or production ledger)
+        env:
+          PILOT_TOKEN: '${{ steps.custody_app.outputs.token }}'
+          PILOT_INSTALLATION_ID: '${{ steps.custody_app.outputs.installation-id }}'
+          PILOT_APP_SLUG: '${{ steps.custody_app.outputs.app-slug }}'
+          TARGET10_CUSTODY_INSTALLATION_ID: '${{ secrets.TARGET10_CUSTODY_INSTALLATION_ID }}'
+          TARGET10_CUSTODY_APP_SLUG: '${{ secrets.TARGET10_CUSTODY_APP_SLUG }}'
+          TARGET10_CUSTODY_APP_BOT_ID: '${{ secrets.TARGET10_CUSTODY_APP_BOT_ID }}'
+          TARGET10_SYNTHETIC_PILOT: '${{ vars.TARGET10_SYNTHETIC_PILOT }}'
+          TARGET10_PILOT_BOOTSTRAP: '${{ vars.TARGET10_PILOT_BOOTSTRAP }}'
+          TARGET10_APPROVED_CUSTODY_BUILD: '${{ vars.TARGET10_APPROVED_CUSTODY_BUILD }}'
+          TARGET10_PILOT_ISSUE_ID: '${{ secrets.TARGET10_PILOT_ISSUE_ID }}'
+          TARGET10_PILOT_ISSUE_NUMBER: '${{ secrets.TARGET10_PILOT_ISSUE_NUMBER }}'
+          TARGET10_PILOT_GENESIS_DIGEST: '${{ secrets.TARGET10_PILOT_GENESIS_DIGEST }}'
+          TARGET10_PILOT_INITIAL_HEAD: '${{ secrets.TARGET10_PILOT_INITIAL_HEAD }}'
+        run: python3 -B custody_pilot.py bootstrap
+  reserve:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'yule4kamamchur-ai/ALFA-TARGET10-ORCHESTRATOR' && github.repository_id == '1508186718' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1 && github.actor_id == '286479969' && github.triggering_actor == github.actor && github.sha == inputs.reviewed_build && vars.TARGET10_SYNTHETIC_PILOT == 'true' && vars.TARGET10_APPROVED_CUSTODY_BUILD == github.sha && inputs.mode == 'one-synthetic-cycle' && vars.TARGET10_PILOT_BOOTSTRAP != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    environment: target10-orchestrator-main
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          ref: '${{ github.sha }}'
+          persist-credentials: false
+      - name: Dedicated private-custody App token (reserve)
+        id: custody_app
+        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        with:
+          app-id: '${{ secrets.TARGET10_CUSTODY_APP_ID }}'
+          private-key: '${{ secrets.TARGET10_CUSTODY_APP_PRIVATE_KEY }}'
+          owner: yule4kamamchur-ai
+          repositories: ALFA-TARGET10-CUSTODY
+          permission-contents: read
+          permission-issues: write
+      - name: Synthetic-only custody reserve (no market or production ledger)
+        env:
+          PILOT_TOKEN: '${{ steps.custody_app.outputs.token }}'
+          PILOT_INSTALLATION_ID: '${{ steps.custody_app.outputs.installation-id }}'
+          PILOT_APP_SLUG: '${{ steps.custody_app.outputs.app-slug }}'
+          TARGET10_CUSTODY_INSTALLATION_ID: '${{ secrets.TARGET10_CUSTODY_INSTALLATION_ID }}'
+          TARGET10_CUSTODY_APP_SLUG: '${{ secrets.TARGET10_CUSTODY_APP_SLUG }}'
+          TARGET10_CUSTODY_APP_BOT_ID: '${{ secrets.TARGET10_CUSTODY_APP_BOT_ID }}'
+          TARGET10_SYNTHETIC_PILOT: '${{ vars.TARGET10_SYNTHETIC_PILOT }}'
+          TARGET10_PILOT_BOOTSTRAP: '${{ vars.TARGET10_PILOT_BOOTSTRAP }}'
+          TARGET10_APPROVED_CUSTODY_BUILD: '${{ vars.TARGET10_APPROVED_CUSTODY_BUILD }}'
+          TARGET10_PILOT_ISSUE_ID: '${{ secrets.TARGET10_PILOT_ISSUE_ID }}'
+          TARGET10_PILOT_ISSUE_NUMBER: '${{ secrets.TARGET10_PILOT_ISSUE_NUMBER }}'
+          TARGET10_PILOT_GENESIS_DIGEST: '${{ secrets.TARGET10_PILOT_GENESIS_DIGEST }}'
+          TARGET10_PILOT_INITIAL_HEAD: '${{ secrets.TARGET10_PILOT_INITIAL_HEAD }}'
+        run: python3 -B custody_pilot.py reserve
+  append:
+    if: >-
+      success() && github.event_name == 'workflow_dispatch' && github.repository == 'yule4kamamchur-ai/ALFA-TARGET10-ORCHESTRATOR' && github.repository_id == '1508186718' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1 && github.actor_id == '286479969' && github.triggering_actor == github.actor && github.sha == inputs.reviewed_build && vars.TARGET10_SYNTHETIC_PILOT == 'true' && vars.TARGET10_APPROVED_CUSTODY_BUILD == github.sha && inputs.mode == 'one-synthetic-cycle' && vars.TARGET10_PILOT_BOOTSTRAP != 'true'
+    needs: reserve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    environment: target10-orchestrator-main
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          ref: '${{ github.sha }}'
+          persist-credentials: false
+      - name: Dedicated private-custody App token (append)
+        id: custody_app
+        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        with:
+          app-id: '${{ secrets.TARGET10_CUSTODY_APP_ID }}'
+          private-key: '${{ secrets.TARGET10_CUSTODY_APP_PRIVATE_KEY }}'
+          owner: yule4kamamchur-ai
+          repositories: ALFA-TARGET10-CUSTODY
+          permission-contents: write
+          permission-issues: read
+      - name: Synthetic-only custody append (no market or production ledger)
+        env:
+          PILOT_TOKEN: '${{ steps.custody_app.outputs.token }}'
+          PILOT_INSTALLATION_ID: '${{ steps.custody_app.outputs.installation-id }}'
+          PILOT_APP_SLUG: '${{ steps.custody_app.outputs.app-slug }}'
+          TARGET10_CUSTODY_INSTALLATION_ID: '${{ secrets.TARGET10_CUSTODY_INSTALLATION_ID }}'
+          TARGET10_CUSTODY_APP_SLUG: '${{ secrets.TARGET10_CUSTODY_APP_SLUG }}'
+          TARGET10_CUSTODY_APP_BOT_ID: '${{ secrets.TARGET10_CUSTODY_APP_BOT_ID }}'
+          TARGET10_SYNTHETIC_PILOT: '${{ vars.TARGET10_SYNTHETIC_PILOT }}'
+          TARGET10_PILOT_BOOTSTRAP: '${{ vars.TARGET10_PILOT_BOOTSTRAP }}'
+          TARGET10_APPROVED_CUSTODY_BUILD: '${{ vars.TARGET10_APPROVED_CUSTODY_BUILD }}'
+          TARGET10_PILOT_ISSUE_ID: '${{ secrets.TARGET10_PILOT_ISSUE_ID }}'
+          TARGET10_PILOT_ISSUE_NUMBER: '${{ secrets.TARGET10_PILOT_ISSUE_NUMBER }}'
+          TARGET10_PILOT_GENESIS_DIGEST: '${{ secrets.TARGET10_PILOT_GENESIS_DIGEST }}'
+          TARGET10_PILOT_INITIAL_HEAD: '${{ secrets.TARGET10_PILOT_INITIAL_HEAD }}'
+        run: python3 -B custody_pilot.py append
+  ack:
+    if: >-
+      success() && github.event_name == 'workflow_dispatch' && github.repository == 'yule4kamamchur-ai/ALFA-TARGET10-ORCHESTRATOR' && github.repository_id == '1508186718' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1 && github.actor_id == '286479969' && github.triggering_actor == github.actor && github.sha == inputs.reviewed_build && vars.TARGET10_SYNTHETIC_PILOT == 'true' && vars.TARGET10_APPROVED_CUSTODY_BUILD == github.sha && inputs.mode == 'one-synthetic-cycle' && vars.TARGET10_PILOT_BOOTSTRAP != 'true'
+    needs: append
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    environment: target10-orchestrator-main
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          ref: '${{ github.sha }}'
+          persist-credentials: false
+      - name: Dedicated private-custody App token (ack)
+        id: custody_app
+        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        with:
+          app-id: '${{ secrets.TARGET10_CUSTODY_APP_ID }}'
+          private-key: '${{ secrets.TARGET10_CUSTODY_APP_PRIVATE_KEY }}'
+          owner: yule4kamamchur-ai
+          repositories: ALFA-TARGET10-CUSTODY
+          permission-contents: read
+          permission-issues: write
+      - name: Synthetic-only custody ack (no market or production ledger)
+        env:
+          PILOT_TOKEN: '${{ steps.custody_app.outputs.token }}'
+          PILOT_INSTALLATION_ID: '${{ steps.custody_app.outputs.installation-id }}'
+          PILOT_APP_SLUG: '${{ steps.custody_app.outputs.app-slug }}'
+          TARGET10_CUSTODY_INSTALLATION_ID: '${{ secrets.TARGET10_CUSTODY_INSTALLATION_ID }}'
+          TARGET10_CUSTODY_APP_SLUG: '${{ secrets.TARGET10_CUSTODY_APP_SLUG }}'
+          TARGET10_CUSTODY_APP_BOT_ID: '${{ secrets.TARGET10_CUSTODY_APP_BOT_ID }}'
+          TARGET10_SYNTHETIC_PILOT: '${{ vars.TARGET10_SYNTHETIC_PILOT }}'
+          TARGET10_PILOT_BOOTSTRAP: '${{ vars.TARGET10_PILOT_BOOTSTRAP }}'
+          TARGET10_APPROVED_CUSTODY_BUILD: '${{ vars.TARGET10_APPROVED_CUSTODY_BUILD }}'
+          TARGET10_PILOT_ISSUE_ID: '${{ secrets.TARGET10_PILOT_ISSUE_ID }}'
+          TARGET10_PILOT_ISSUE_NUMBER: '${{ secrets.TARGET10_PILOT_ISSUE_NUMBER }}'
+          TARGET10_PILOT_GENESIS_DIGEST: '${{ secrets.TARGET10_PILOT_GENESIS_DIGEST }}'
+          TARGET10_PILOT_INITIAL_HEAD: '${{ secrets.TARGET10_PILOT_INITIAL_HEAD }}'
+        run: python3 -B custody_pilot.py ack
