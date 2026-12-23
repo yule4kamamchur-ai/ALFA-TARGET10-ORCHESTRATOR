@@ -10,11 +10,20 @@ def verify(s):
     assert s.count('uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf')==4
     assert s.count('repositories: ALFA-TARGET10-CUSTODY')==4
     assert s.count('permission-contents: write')==1 and s.count('permission-issues: write')==3
-    assert s.count("github.ref_protected")>=5 and s.count("github.repository_id == '1508186718'")==5
-    assert s.count('environment: target10-orchestrator-main')==5
+    assert s.count("github.ref_protected")==6 and s.count("github.repository_id == '1508186718'")==6
+    assert s.count('environment: target10-orchestrator-main')==6
     for n in PINS:assert 'vars.'+n not in s and s.count('secrets.'+n)==4
-    assert s.count('secrets.TARGET10_CUSTODY_APP_PRIVATE_KEY')==4
+    assert s.count('secrets.TARGET10_CUSTODY_APP_PRIVATE_KEY')==5
     assert 'default: verify-only' in s and 'cancel-in-progress: false' in s
+    diagnostic=s.split('  key_diagnostic:\n',1)[1].split('  bootstrap:\n',1)[0]
+    assert "inputs.mode == 'key-diagnostic'" in diagnostic and 'github.ref_protected' in diagnostic
+    assert 'permissions:\n      contents: read' in diagnostic and diagnostic.count('secrets.')==1
+    assert 'actions/create-github-app-token' not in diagnostic and 'PILOT_TOKEN' not in diagnostic
+    assert 'GITHUB_OUTPUT' not in diagnostic and 'upload-artifact' not in diagnostic
+    assert diagnostic.index('HOLD_KEY_DIAGNOSTIC_APPROVAL')<diagnostic.index('secrets.TARGET10_CUSTODY_APP_PRIVATE_KEY')
+    assert 'continue-on-error' not in diagnostic and 'always()' not in diagnostic
+    assert 'run: node key_diagnostic.mjs' in diagnostic
+
     for job in ('bootstrap','reserve','append','ack'):
         block=re.split(r'\n  [a-z_]+:\n',s.split('  '+job+':\n',1)[1],maxsplit=1)[0]
         condition,steps=block.split('    steps:\n',1)
@@ -51,3 +60,18 @@ class WorkflowTests(unittest.TestCase):
                     p=subprocess.run(['bash','-c',script],env=env,capture_output=True,text=True)
                     self.assertEqual(p.returncode,3 if key else 0)
                     self.assertEqual(p.stdout.strip(),'HOLD_PROTECTED_ENVIRONMENT_APPROVAL' if key else '')
+
+    def test_diagnostic_gate_exact_off_and_no_pilot(self):
+        s=WORKFLOW.read_text()
+        d=s.split('  key_diagnostic:\n',1)[1].split('  bootstrap:\n',1)[0]
+        script=guard_step(d)
+        base={'PATH':os.environ.get('PATH','/usr/bin:/bin'),'GITHUB_SHA':'a'*40,
+              'TARGET10_KEY_DIAGNOSTIC_ENABLED':'true','TARGET10_APPROVED_DIAGNOSTIC_BUILD':'a'*40,
+              'TARGET10_SYNTHETIC_PILOT':'false','TARGET10_PILOT_BOOTSTRAP':'false'}
+        for key,value in [(None,None),('TARGET10_KEY_DIAGNOSTIC_ENABLED',None),('TARGET10_KEY_DIAGNOSTIC_ENABLED','false'),
+                          ('TARGET10_APPROVED_DIAGNOSTIC_BUILD','b'*40),('TARGET10_SYNTHETIC_PILOT','true'),('TARGET10_PILOT_BOOTSTRAP','true')]:
+            env=base.copy()
+            if key:
+                if value is None:env.pop(key)
+                else:env[key]=value
+            self.assertEqual(subprocess.run(['bash','-c',script],env=env,capture_output=True).returncode,3 if key else 0)
