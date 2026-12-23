@@ -3,6 +3,9 @@ on:
   push:
     paths:
       - 'target10_economic_custody.py'
+      - 'target10_offline_evidence.py'
+      - 'public_signed_pair_evidence.json'
+      - 'test_target10_offline_evidence.py'
       - 'target10_economic_orchestrator.py'
       - 'test_target10_economic_custody.py'
       - 'test_target10_economic_orchestrator.py'
@@ -10,6 +13,9 @@ on:
   pull_request:
     paths:
       - 'target10_economic_custody.py'
+      - 'target10_offline_evidence.py'
+      - 'public_signed_pair_evidence.json'
+      - 'test_target10_offline_evidence.py'
       - 'target10_economic_orchestrator.py'
       - 'test_target10_economic_custody.py'
       - 'test_target10_economic_orchestrator.py'
@@ -49,12 +55,12 @@ jobs:
           export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
           git init --quiet "$RUNNER_TEMP/target10-reviewed-model"
           git -C "$RUNNER_TEMP/target10-reviewed-model" remote add origin https://github.com/yule4kamamchur-ai/ALFA.git
-          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin ca35fc13f8569d45beedf7b0894e068eab30985b
+          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin 1d7e447d01bfcc91da925c59c735fb654671e138
           git -C "$RUNNER_TEMP/target10-reviewed-model" checkout --quiet --detach FETCH_HEAD
-          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == 'ca35fc13f8569d45beedf7b0894e068eab30985b' ]]
+          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == '1d7e447d01bfcc91da925c59c735fb654671e138' ]]
       - name: Verify exact code-only economic contracts (no private token or API)
         shell: bash
-        run: PYTHONPATH="$RUNNER_TEMP/target10-reviewed-model" python3 -B -m unittest -v test_target10_economic_custody test_target10_economic_orchestrator
+        run: PYTHONPATH="$RUNNER_TEMP/target10-reviewed-model" python3 -B -m unittest -v test_target10_economic_custody test_target10_economic_orchestrator test_target10_offline_evidence
   verify_only:
     if: >-
       github.event_name == 'workflow_dispatch' && github.repository == 'yule4kamamchur-ai/ALFA-TARGET10-ORCHESTRATOR' && github.repository_id == '1508186718' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1 && github.actor_id == '286479969' && github.triggering_actor == github.actor && github.sha == inputs.reviewed_build && inputs.mode == 'verify-only'
@@ -76,12 +82,12 @@ jobs:
           export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
           git init --quiet "$RUNNER_TEMP/target10-reviewed-model"
           git -C "$RUNNER_TEMP/target10-reviewed-model" remote add origin https://github.com/yule4kamamchur-ai/ALFA.git
-          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin ca35fc13f8569d45beedf7b0894e068eab30985b
+          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin 1d7e447d01bfcc91da925c59c735fb654671e138
           git -C "$RUNNER_TEMP/target10-reviewed-model" checkout --quiet --detach FETCH_HEAD
-          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == 'ca35fc13f8569d45beedf7b0894e068eab30985b' ]]
+          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == '1d7e447d01bfcc91da925c59c735fb654671e138' ]]
       - name: Verify exact code-only economic contracts (no private token or API)
         shell: bash
-        run: PYTHONPATH="$RUNNER_TEMP/target10-reviewed-model" python3 -B -m unittest -v test_target10_economic_custody test_target10_economic_orchestrator
+        run: PYTHONPATH="$RUNNER_TEMP/target10-reviewed-model" python3 -B -m unittest -v test_target10_economic_custody test_target10_economic_orchestrator test_target10_offline_evidence
   source_proof:
     if: >-
       github.event_name == 'workflow_dispatch' && github.repository == 'yule4kamamchur-ai/ALFA-TARGET10-ORCHESTRATOR' && github.repository_id == '1508186718' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1 && github.actor_id == '286479969' && github.triggering_actor == github.actor && github.sha == inputs.reviewed_build && (inputs.mode == 'bootstrap-economic-witness' || inputs.mode == 'one-economic-cycle' || inputs.mode == 'inspect-economic-recovery')
@@ -106,7 +112,7 @@ jobs:
           ALFA_APPROVED_SOURCE_BUILD: '142d4b137c0a9dc8e9b486f9f6be730ee88f5ef9'
         run: |
           set -euo pipefail
-          if [[ "${TARGET10_ECONOMIC_PILOT:-}" != 'true' || "${TARGET10_APPROVED_ECONOMIC_BUILD:-}" != "${GITHUB_SHA:-}" || ! "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ || "${TARGET10_APPROVED_ECONOMIC_MODEL_BUILD:-}" != 'ca35fc13f8569d45beedf7b0894e068eab30985b' || "${TARGET10_SYNTHETIC_PILOT:-}" != 'false' || "${TARGET10_PILOT_BOOTSTRAP:-}" != 'false' || "${TARGET10_KEY_DIAGNOSTIC_ENABLED:-}" != 'false' ]]; then
+          if [[ "${TARGET10_ECONOMIC_PILOT:-}" != 'true' || "${TARGET10_APPROVED_ECONOMIC_BUILD:-}" != "${GITHUB_SHA:-}" || ! "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ || "${TARGET10_APPROVED_ECONOMIC_MODEL_BUILD:-}" != '1d7e447d01bfcc91da925c59c735fb654671e138' || "${TARGET10_SYNTHETIC_PILOT:-}" != 'false' || "${TARGET10_PILOT_BOOTSTRAP:-}" != 'false' || "${TARGET10_KEY_DIAGNOSTIC_ENABLED:-}" != 'false' ]]; then
             echo HOLD_ECONOMIC_PROTECTED_APPROVAL
             exit 3
           fi
@@ -127,9 +133,9 @@ jobs:
           export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
           git init --quiet "$RUNNER_TEMP/target10-reviewed-model"
           git -C "$RUNNER_TEMP/target10-reviewed-model" remote add origin https://github.com/yule4kamamchur-ai/ALFA.git
-          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin ca35fc13f8569d45beedf7b0894e068eab30985b
+          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin 1d7e447d01bfcc91da925c59c735fb654671e138
           git -C "$RUNNER_TEMP/target10-reviewed-model" checkout --quiet --detach FETCH_HEAD
-          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == 'ca35fc13f8569d45beedf7b0894e068eab30985b' ]]
+          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == '1d7e447d01bfcc91da925c59c735fb654671e138' ]]
       - name: Fetch bounded public immutable source history (no credentials)
         shell: bash
         run: |
@@ -175,7 +181,7 @@ jobs:
           ALFA_APPROVED_SOURCE_BUILD: '142d4b137c0a9dc8e9b486f9f6be730ee88f5ef9'
         run: |
           set -euo pipefail
-          if [[ "${TARGET10_ECONOMIC_PILOT:-}" != 'true' || "${TARGET10_APPROVED_ECONOMIC_BUILD:-}" != "${GITHUB_SHA:-}" || ! "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ || "${TARGET10_APPROVED_ECONOMIC_MODEL_BUILD:-}" != 'ca35fc13f8569d45beedf7b0894e068eab30985b' || "${TARGET10_SYNTHETIC_PILOT:-}" != 'false' || "${TARGET10_PILOT_BOOTSTRAP:-}" != 'false' || "${TARGET10_KEY_DIAGNOSTIC_ENABLED:-}" != 'false' ]]; then
+          if [[ "${TARGET10_ECONOMIC_PILOT:-}" != 'true' || "${TARGET10_APPROVED_ECONOMIC_BUILD:-}" != "${GITHUB_SHA:-}" || ! "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ || "${TARGET10_APPROVED_ECONOMIC_MODEL_BUILD:-}" != '1d7e447d01bfcc91da925c59c735fb654671e138' || "${TARGET10_SYNTHETIC_PILOT:-}" != 'false' || "${TARGET10_PILOT_BOOTSTRAP:-}" != 'false' || "${TARGET10_KEY_DIAGNOSTIC_ENABLED:-}" != 'false' ]]; then
             echo HOLD_ECONOMIC_PROTECTED_APPROVAL
             exit 3
           fi
@@ -196,9 +202,9 @@ jobs:
           export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
           git init --quiet "$RUNNER_TEMP/target10-reviewed-model"
           git -C "$RUNNER_TEMP/target10-reviewed-model" remote add origin https://github.com/yule4kamamchur-ai/ALFA.git
-          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin ca35fc13f8569d45beedf7b0894e068eab30985b
+          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin 1d7e447d01bfcc91da925c59c735fb654671e138
           git -C "$RUNNER_TEMP/target10-reviewed-model" checkout --quiet --detach FETCH_HEAD
-          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == 'ca35fc13f8569d45beedf7b0894e068eab30985b' ]]
+          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == '1d7e447d01bfcc91da925c59c735fb654671e138' ]]
       - name: Fetch bounded public immutable source history (no credentials)
         shell: bash
         run: |
@@ -269,7 +275,7 @@ jobs:
           ALFA_APPROVED_SOURCE_BUILD: '142d4b137c0a9dc8e9b486f9f6be730ee88f5ef9'
         run: |
           set -euo pipefail
-          if [[ "${TARGET10_ECONOMIC_PILOT:-}" != 'true' || "${TARGET10_APPROVED_ECONOMIC_BUILD:-}" != "${GITHUB_SHA:-}" || ! "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ || "${TARGET10_APPROVED_ECONOMIC_MODEL_BUILD:-}" != 'ca35fc13f8569d45beedf7b0894e068eab30985b' || "${TARGET10_SYNTHETIC_PILOT:-}" != 'false' || "${TARGET10_PILOT_BOOTSTRAP:-}" != 'false' || "${TARGET10_KEY_DIAGNOSTIC_ENABLED:-}" != 'false' ]]; then
+          if [[ "${TARGET10_ECONOMIC_PILOT:-}" != 'true' || "${TARGET10_APPROVED_ECONOMIC_BUILD:-}" != "${GITHUB_SHA:-}" || ! "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ || "${TARGET10_APPROVED_ECONOMIC_MODEL_BUILD:-}" != '1d7e447d01bfcc91da925c59c735fb654671e138' || "${TARGET10_SYNTHETIC_PILOT:-}" != 'false' || "${TARGET10_PILOT_BOOTSTRAP:-}" != 'false' || "${TARGET10_KEY_DIAGNOSTIC_ENABLED:-}" != 'false' ]]; then
             echo HOLD_ECONOMIC_PROTECTED_APPROVAL
             exit 3
           fi
@@ -290,9 +296,9 @@ jobs:
           export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
           git init --quiet "$RUNNER_TEMP/target10-reviewed-model"
           git -C "$RUNNER_TEMP/target10-reviewed-model" remote add origin https://github.com/yule4kamamchur-ai/ALFA.git
-          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin ca35fc13f8569d45beedf7b0894e068eab30985b
+          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin 1d7e447d01bfcc91da925c59c735fb654671e138
           git -C "$RUNNER_TEMP/target10-reviewed-model" checkout --quiet --detach FETCH_HEAD
-          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == 'ca35fc13f8569d45beedf7b0894e068eab30985b' ]]
+          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == '1d7e447d01bfcc91da925c59c735fb654671e138' ]]
       - name: Fetch bounded public immutable source history (no credentials)
         shell: bash
         run: |
@@ -363,7 +369,7 @@ jobs:
           ALFA_APPROVED_SOURCE_BUILD: '142d4b137c0a9dc8e9b486f9f6be730ee88f5ef9'
         run: |
           set -euo pipefail
-          if [[ "${TARGET10_ECONOMIC_PILOT:-}" != 'true' || "${TARGET10_APPROVED_ECONOMIC_BUILD:-}" != "${GITHUB_SHA:-}" || ! "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ || "${TARGET10_APPROVED_ECONOMIC_MODEL_BUILD:-}" != 'ca35fc13f8569d45beedf7b0894e068eab30985b' || "${TARGET10_SYNTHETIC_PILOT:-}" != 'false' || "${TARGET10_PILOT_BOOTSTRAP:-}" != 'false' || "${TARGET10_KEY_DIAGNOSTIC_ENABLED:-}" != 'false' ]]; then
+          if [[ "${TARGET10_ECONOMIC_PILOT:-}" != 'true' || "${TARGET10_APPROVED_ECONOMIC_BUILD:-}" != "${GITHUB_SHA:-}" || ! "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ || "${TARGET10_APPROVED_ECONOMIC_MODEL_BUILD:-}" != '1d7e447d01bfcc91da925c59c735fb654671e138' || "${TARGET10_SYNTHETIC_PILOT:-}" != 'false' || "${TARGET10_PILOT_BOOTSTRAP:-}" != 'false' || "${TARGET10_KEY_DIAGNOSTIC_ENABLED:-}" != 'false' ]]; then
             echo HOLD_ECONOMIC_PROTECTED_APPROVAL
             exit 3
           fi
@@ -384,9 +390,9 @@ jobs:
           export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
           git init --quiet "$RUNNER_TEMP/target10-reviewed-model"
           git -C "$RUNNER_TEMP/target10-reviewed-model" remote add origin https://github.com/yule4kamamchur-ai/ALFA.git
-          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin ca35fc13f8569d45beedf7b0894e068eab30985b
+          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin 1d7e447d01bfcc91da925c59c735fb654671e138
           git -C "$RUNNER_TEMP/target10-reviewed-model" checkout --quiet --detach FETCH_HEAD
-          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == 'ca35fc13f8569d45beedf7b0894e068eab30985b' ]]
+          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == '1d7e447d01bfcc91da925c59c735fb654671e138' ]]
       - name: Fetch bounded public immutable source history (no credentials)
         shell: bash
         run: |
@@ -457,7 +463,7 @@ jobs:
           ALFA_APPROVED_SOURCE_BUILD: '142d4b137c0a9dc8e9b486f9f6be730ee88f5ef9'
         run: |
           set -euo pipefail
-          if [[ "${TARGET10_ECONOMIC_PILOT:-}" != 'true' || "${TARGET10_APPROVED_ECONOMIC_BUILD:-}" != "${GITHUB_SHA:-}" || ! "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ || "${TARGET10_APPROVED_ECONOMIC_MODEL_BUILD:-}" != 'ca35fc13f8569d45beedf7b0894e068eab30985b' || "${TARGET10_SYNTHETIC_PILOT:-}" != 'false' || "${TARGET10_PILOT_BOOTSTRAP:-}" != 'false' || "${TARGET10_KEY_DIAGNOSTIC_ENABLED:-}" != 'false' ]]; then
+          if [[ "${TARGET10_ECONOMIC_PILOT:-}" != 'true' || "${TARGET10_APPROVED_ECONOMIC_BUILD:-}" != "${GITHUB_SHA:-}" || ! "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ || "${TARGET10_APPROVED_ECONOMIC_MODEL_BUILD:-}" != '1d7e447d01bfcc91da925c59c735fb654671e138' || "${TARGET10_SYNTHETIC_PILOT:-}" != 'false' || "${TARGET10_PILOT_BOOTSTRAP:-}" != 'false' || "${TARGET10_KEY_DIAGNOSTIC_ENABLED:-}" != 'false' ]]; then
             echo HOLD_ECONOMIC_PROTECTED_APPROVAL
             exit 3
           fi
@@ -478,9 +484,9 @@ jobs:
           export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
           git init --quiet "$RUNNER_TEMP/target10-reviewed-model"
           git -C "$RUNNER_TEMP/target10-reviewed-model" remote add origin https://github.com/yule4kamamchur-ai/ALFA.git
-          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin ca35fc13f8569d45beedf7b0894e068eab30985b
+          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin 1d7e447d01bfcc91da925c59c735fb654671e138
           git -C "$RUNNER_TEMP/target10-reviewed-model" checkout --quiet --detach FETCH_HEAD
-          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == 'ca35fc13f8569d45beedf7b0894e068eab30985b' ]]
+          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == '1d7e447d01bfcc91da925c59c735fb654671e138' ]]
       - name: Fetch bounded public immutable source history (no credentials)
         shell: bash
         run: |
@@ -551,7 +557,7 @@ jobs:
           ALFA_APPROVED_SOURCE_BUILD: '142d4b137c0a9dc8e9b486f9f6be730ee88f5ef9'
         run: |
           set -euo pipefail
-          if [[ "${TARGET10_ECONOMIC_PILOT:-}" != 'true' || "${TARGET10_APPROVED_ECONOMIC_BUILD:-}" != "${GITHUB_SHA:-}" || ! "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ || "${TARGET10_APPROVED_ECONOMIC_MODEL_BUILD:-}" != 'ca35fc13f8569d45beedf7b0894e068eab30985b' || "${TARGET10_SYNTHETIC_PILOT:-}" != 'false' || "${TARGET10_PILOT_BOOTSTRAP:-}" != 'false' || "${TARGET10_KEY_DIAGNOSTIC_ENABLED:-}" != 'false' ]]; then
+          if [[ "${TARGET10_ECONOMIC_PILOT:-}" != 'true' || "${TARGET10_APPROVED_ECONOMIC_BUILD:-}" != "${GITHUB_SHA:-}" || ! "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ || "${TARGET10_APPROVED_ECONOMIC_MODEL_BUILD:-}" != '1d7e447d01bfcc91da925c59c735fb654671e138' || "${TARGET10_SYNTHETIC_PILOT:-}" != 'false' || "${TARGET10_PILOT_BOOTSTRAP:-}" != 'false' || "${TARGET10_KEY_DIAGNOSTIC_ENABLED:-}" != 'false' ]]; then
             echo HOLD_ECONOMIC_PROTECTED_APPROVAL
             exit 3
           fi
@@ -572,9 +578,9 @@ jobs:
           export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
           git init --quiet "$RUNNER_TEMP/target10-reviewed-model"
           git -C "$RUNNER_TEMP/target10-reviewed-model" remote add origin https://github.com/yule4kamamchur-ai/ALFA.git
-          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin ca35fc13f8569d45beedf7b0894e068eab30985b
+          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin 1d7e447d01bfcc91da925c59c735fb654671e138
           git -C "$RUNNER_TEMP/target10-reviewed-model" checkout --quiet --detach FETCH_HEAD
-          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == 'ca35fc13f8569d45beedf7b0894e068eab30985b' ]]
+          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == '1d7e447d01bfcc91da925c59c735fb654671e138' ]]
       - name: Fetch bounded public immutable source history (no credentials)
         shell: bash
         run: |

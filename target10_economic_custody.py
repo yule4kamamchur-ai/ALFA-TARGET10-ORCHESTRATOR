@@ -10,7 +10,7 @@ from urllib.request import Request,build_opener,HTTPRedirectHandler
 from custody_protocol import (Scope,Hold,require,canonical,genesis,replay,extract_verified_comments,
                               plan_reserve,permit_append,plan_ack,oid,positive,hash256)
 from research import target10_economic_proposal as economic
-from target10_signed_source import require_verified_reader
+from target10_offline_evidence import require_verified_reader
 REPO="yule4kamamchur-ai/ALFA-TARGET10-CUSTODY"
 BASE="/repos/"+REPO
 BRANCH=economic.BRANCH
@@ -256,7 +256,7 @@ def _proposal(c,tip,source_repo,source_sha,receipt_lookup):
     ctx=economic.Context(economic.REPO_ID,BRANCH,scope.issue_id,scope.genesis_digest,c.pins.model_build,c.pins.source_build,
                          scope.config_hash,tip["head"],tip["digest"],tip["seq"],tip["source_sha"],tip["source_ts"],
                          None if tip["seq"]==0 else tip["manifest_sha256"])
-    return economic.propose(source_repo,ctx,prior,source_sha,approved=True,receipt_lookup=receipt_lookup)
+    return economic.propose(source_repo,ctx,prior,source_sha,approved=True,receipt_lookup=receipt_lookup,run_lookup=receipt_lookup.run_lookup)
 
 def execute(c,model_repo,source_repo,run_id,source_sha,source_ts=None,*,approved=False,receipt_lookup=None,checkpoint=None):
     """Reserve/CAS/ACK one cycle. No side effects before explicit protected caller admission.
@@ -272,7 +272,7 @@ def execute(c,model_repo,source_repo,run_id,source_sha,source_ts=None,*,approved
         require(positive(source_ts) and not c.comments() and head==c.pins.initial_head,"HOLD_BOOTSTRAP")
         c.files(head,virgin=True)
         mem=json.loads(economic.runner._run_git(source_repo,["show",f"{source_sha}:{economic.runner.DEFAULT_MEMORY_PATH}"]))
-        require(mem.get("last_run_ts")==source_ts and economic.runner._verified_native_terminal(source_repo,economic.runner.DEFAULT_REF,source_sha,mem,receipt_lookup=receipt_lookup),
+        require(mem.get("last_run_ts")==source_ts and economic.runner._verified_native_terminal(source_repo,economic.runner.DEFAULT_REF,source_sha,mem,receipt_lookup=receipt_lookup,run_lookup=receipt_lookup.run_lookup),
                 "HOLD_GENESIS_SOURCE_RECEIPT")
         g=genesis(economic.REPO_ID,scope.issue_id,scope.config_hash,head,source_sha,source_ts,BRANCH,scope.actor_id)
         require(g["digest"]==scope.genesis_digest,"HOLD_GENESIS_PIN")

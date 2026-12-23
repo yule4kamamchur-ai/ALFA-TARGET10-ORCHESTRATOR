@@ -56,6 +56,10 @@ class Fake:
             return ok({'data':{'createCommitOnBranch':{'clientMutationId':x['clientMutationId'],'commit':{'oid':self.current},'ref':{'name':'t10-ledger-v1','prefix':'refs/heads/','target':{'oid':self.current},'repository':{'databaseId':e.REPO_ID,'nameWithOwner':a.REPO,'isPrivate':True}}}}})
         raise AssertionError(path)
 
+class FixtureReader:
+    def __call__(self,*args):return None
+    def run_lookup(self,*args):return None
+
 class Custody(unittest.TestCase):
     def setUp(self):
         self.f=Fake()
@@ -64,7 +68,7 @@ class Custody(unittest.TestCase):
         patch.object(a,'require_verified_reader').start() # mocked source proof boundary; no actual signature
         self.prove=patch.object(e,'propose',return_value=self.f.prop).start()
     def act(self,role,run=42,approved=True):
-        return a.execute(self.f.c(role),'model','source',run,self.f.next,approved=approved,receipt_lookup=lambda run,build:None,checkpoint=a.ExternalPin(0,self.f.old,self.f.scope.genesis_digest))
+        return a.execute(self.f.c(role),'model','source',run,self.f.next,approved=approved,receipt_lookup=FixtureReader(),checkpoint=a.ExternalPin(0,self.f.old,self.f.scope.genesis_digest))
     def test_off_and_source_hold_no_write(self):
         with self.assertRaises(a.Hold):self.act('reserve',approved=False)
         self.prove.assert_not_called()
@@ -126,11 +130,11 @@ class Custody(unittest.TestCase):
     def test_external_checkpoint_stops_rollback_and_recovery_is_read_only(self):
         f=self.f;pin=a.ExternalPin(0,f.old,f.scope.genesis_digest)
         def inspect():
-            return a.inspect_recovery(f.c('inspect'),'model','source',f.next,checkpoint=pin,receipt_lookup=lambda *_:None,approved=True)
+            return a.inspect_recovery(f.c('inspect'),'model','source',f.next,checkpoint=pin,receipt_lookup=FixtureReader(),approved=True)
         self.assertEqual(inspect(),'ECONOMIC_RECOVERY_READY');self.assertEqual(f.writes,[])
         wrong=a.ExternalPin(0,'f'*40,f.scope.genesis_digest)
         with self.assertRaisesRegex(a.Hold,'HOLD_EXTERNAL_CHECKPOINT_DRIFT'):
-            a.execute(f.c('reserve'),'model','source',42,f.next,approved=True,receipt_lookup=lambda *_:None,checkpoint=wrong)
+            a.execute(f.c('reserve'),'model','source',42,f.next,approved=True,receipt_lookup=FixtureReader(),checkpoint=wrong)
         self.assertEqual(f.writes,[])
         self.act('reserve');self.assertEqual(inspect(),'ECONOMIC_RECOVERY_RESERVED_NO_APPEND');self.assertEqual(len(f.writes),1)
         self.act('append');self.assertEqual(inspect(),'ECONOMIC_RECOVERY_APPENDED_NEEDS_ACK');self.assertEqual(len(f.writes),2)
@@ -140,7 +144,7 @@ class Custody(unittest.TestCase):
         f.rows=f.rows[:1];f.current=f.old
         latest_pin=a.ExternalPin(1,'9'*40,'f'*64)
         with self.assertRaisesRegex(a.Hold,'HOLD_EXTERNAL_CHECKPOINT_DRIFT'):
-            a.execute(f.c('reserve'),'model','source',42,f.next,approved=True,receipt_lookup=lambda *_:None,checkpoint=latest_pin)
+            a.execute(f.c('reserve'),'model','source',42,f.next,approved=True,receipt_lookup=FixtureReader(),checkpoint=latest_pin)
         self.assertEqual(len(f.writes),3)
     def test_permit_bound_to_role_payload_and_single_use(self):
         record=self.f.rows[0];path=a.BASE+'/issues/19/comments'
