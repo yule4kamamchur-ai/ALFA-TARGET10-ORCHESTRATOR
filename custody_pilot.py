@@ -113,7 +113,7 @@ def main(argv=None,env=os.environ):
                 env.get('GITHUB_RUN_ATTEMPT')=='1' and env.get('GITHUB_ACTOR_ID')==OWNER_ID and env.get('GITHUB_ACTOR') and env.get('GITHUB_ACTOR')==env.get('GITHUB_TRIGGERING_ACTOR') and
                 env.get('GITHUB_WORKFLOW_REF')==ORCHESTRATOR+'/'+WORKFLOW+'@refs/heads/main' and env.get('GITHUB_WORKFLOW_SHA')==env.get('GITHUB_SHA') and
                 env.get('GITHUB_SHA')==env.get('TARGET10_APPROVED_CUSTODY_BUILD') and oid(env.get('GITHUB_SHA')),'HOLD_PILOT_WORKFLOW')
-        if argv[0]=='bootstrap':require(env.get('TARGET10_PILOT_BOOTSTRAP')=='true','HOLD_BOOTSTRAP_OFF')
+        require(env.get('TARGET10_PILOT_BOOTSTRAP')==('true' if argv[0]=='bootstrap' else 'false'),'HOLD_BOOTSTRAP_MODE')
         require(env.get('PILOT_INSTALLATION_ID')==env.get('TARGET10_CUSTODY_INSTALLATION_ID') and env.get('PILOT_INSTALLATION_ID','').isdigit() and env.get('PILOT_APP_SLUG')==env.get('TARGET10_CUSTODY_APP_SLUG') and env.get('PILOT_APP_SLUG'), 'HOLD_APP_PIN')
         scope=Scope(REPO_ID,int(env['TARGET10_PILOT_ISSUE_ID']),env['TARGET10_PILOT_GENESIS_DIGEST'],SYNTHETIC_CONFIG,PILOT_BRANCH,int(env['TARGET10_CUSTODY_APP_BOT_ID']))
         c=Client(env['PILOT_TOKEN'],argv[0],int(env['TARGET10_PILOT_ISSUE_NUMBER']),scope)
