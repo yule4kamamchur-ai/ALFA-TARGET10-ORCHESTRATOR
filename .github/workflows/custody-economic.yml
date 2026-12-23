@@ -1,0 +1,622 @@
+name: TARGET10 first real economic receipt (manual protected only)
+on:
+  push:
+    paths:
+      - 'target10_economic_custody.py'
+      - 'target10_economic_orchestrator.py'
+      - 'test_target10_economic_custody.py'
+      - 'test_target10_economic_orchestrator.py'
+      - '.github/workflows/custody-economic.yml'
+  pull_request:
+    paths:
+      - 'target10_economic_custody.py'
+      - 'target10_economic_orchestrator.py'
+      - 'test_target10_economic_custody.py'
+      - 'test_target10_economic_orchestrator.py'
+      - '.github/workflows/custody-economic.yml'
+  workflow_dispatch:
+    inputs:
+      reviewed_build:
+        description: Exact independently reviewed protected orchestrator main SHA
+        type: string
+        required: true
+      mode:
+        description: Offline checks or one explicit protected economic action
+        type: choice
+        options: [verify-only, bootstrap-economic-witness, one-economic-cycle, inspect-economic-recovery]
+        default: verify-only
+permissions: {}
+concurrency:
+  group: target10-isolated-synthetic-custody
+  cancel-in-progress: false
+jobs:
+  offline_ci:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          ref: '${{ github.sha }}'
+          persist-credentials: false
+      - name: Fetch exact reviewed public model code (no credentials)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN ALFA_SOURCE_READ_TOKEN
+          export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
+          git init --quiet "$RUNNER_TEMP/target10-reviewed-model"
+          git -C "$RUNNER_TEMP/target10-reviewed-model" remote add origin https://github.com/yule4kamamchur-ai/ALFA.git
+          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin ca35fc13f8569d45beedf7b0894e068eab30985b
+          git -C "$RUNNER_TEMP/target10-reviewed-model" checkout --quiet --detach FETCH_HEAD
+          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == 'ca35fc13f8569d45beedf7b0894e068eab30985b' ]]
+      - name: Verify exact code-only economic contracts (no private token or API)
+        shell: bash
+        run: PYTHONPATH="$RUNNER_TEMP/target10-reviewed-model" python3 -B -m unittest -v test_target10_economic_custody test_target10_economic_orchestrator
+  verify_only:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'yule4kamamchur-ai/ALFA-TARGET10-ORCHESTRATOR' && github.repository_id == '1508186718' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1 && github.actor_id == '286479969' && github.triggering_actor == github.actor && github.sha == inputs.reviewed_build && inputs.mode == 'verify-only'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    environment: target10-orchestrator-main
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          ref: '${{ github.sha }}'
+          persist-credentials: false
+      - name: Fetch exact reviewed public model code (no credentials)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN ALFA_SOURCE_READ_TOKEN
+          export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
+          git init --quiet "$RUNNER_TEMP/target10-reviewed-model"
+          git -C "$RUNNER_TEMP/target10-reviewed-model" remote add origin https://github.com/yule4kamamchur-ai/ALFA.git
+          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin ca35fc13f8569d45beedf7b0894e068eab30985b
+          git -C "$RUNNER_TEMP/target10-reviewed-model" checkout --quiet --detach FETCH_HEAD
+          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == 'ca35fc13f8569d45beedf7b0894e068eab30985b' ]]
+      - name: Verify exact code-only economic contracts (no private token or API)
+        shell: bash
+        run: PYTHONPATH="$RUNNER_TEMP/target10-reviewed-model" python3 -B -m unittest -v test_target10_economic_custody test_target10_economic_orchestrator
+  source_proof:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'yule4kamamchur-ai/ALFA-TARGET10-ORCHESTRATOR' && github.repository_id == '1508186718' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1 && github.actor_id == '286479969' && github.triggering_actor == github.actor && github.sha == inputs.reviewed_build && (inputs.mode == 'bootstrap-economic-witness' || inputs.mode == 'one-economic-cycle' || inputs.mode == 'inspect-economic-recovery')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    environment: target10-orchestrator-main
+    permissions:
+      contents: read
+    steps:
+      - name: Require protected economic approval before App access
+        shell: bash
+        env:
+          TARGET10_ECONOMIC_PILOT: '${{ vars.TARGET10_ECONOMIC_PILOT }}'
+          TARGET10_ECONOMIC_BOOTSTRAP: '${{ vars.TARGET10_ECONOMIC_BOOTSTRAP }}'
+          TARGET10_APPROVED_ECONOMIC_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_BUILD }}'
+          TARGET10_APPROVED_ECONOMIC_MODEL_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_MODEL_BUILD }}'
+          TARGET10_SYNTHETIC_PILOT: '${{ vars.TARGET10_SYNTHETIC_PILOT }}'
+          TARGET10_PILOT_BOOTSTRAP: '${{ vars.TARGET10_PILOT_BOOTSTRAP }}'
+          TARGET10_KEY_DIAGNOSTIC_ENABLED: '${{ vars.TARGET10_KEY_DIAGNOSTIC_ENABLED }}'
+          REVIEWED_BUILD: '${{ inputs.reviewed_build }}'
+          ECONOMIC_MODE: '${{ inputs.mode }}'
+          ALFA_APPROVED_SOURCE_BUILD: '142d4b137c0a9dc8e9b486f9f6be730ee88f5ef9'
+        run: |
+          set -euo pipefail
+          if [[ "${TARGET10_ECONOMIC_PILOT:-}" != 'true' || "${TARGET10_APPROVED_ECONOMIC_BUILD:-}" != "${GITHUB_SHA:-}" || ! "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ || "${TARGET10_APPROVED_ECONOMIC_MODEL_BUILD:-}" != 'ca35fc13f8569d45beedf7b0894e068eab30985b' || "${TARGET10_SYNTHETIC_PILOT:-}" != 'false' || "${TARGET10_PILOT_BOOTSTRAP:-}" != 'false' || "${TARGET10_KEY_DIAGNOSTIC_ENABLED:-}" != 'false' ]]; then
+            echo HOLD_ECONOMIC_PROTECTED_APPROVAL
+            exit 3
+          fi
+          if [[ "$ECONOMIC_MODE" == 'bootstrap-economic-witness' ]]; then
+            [[ "$TARGET10_ECONOMIC_BOOTSTRAP" == 'true' ]] || { echo HOLD_ECONOMIC_PROTECTED_BOOTSTRAP; exit 3; }
+          else
+            [[ "$TARGET10_ECONOMIC_BOOTSTRAP" == 'false' ]] || { echo HOLD_ECONOMIC_PROTECTED_BOOTSTRAP; exit 3; }
+          fi
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          ref: '${{ github.sha }}'
+          persist-credentials: false
+      - name: Fetch exact reviewed public model code (no credentials)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN ALFA_SOURCE_READ_TOKEN
+          export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
+          git init --quiet "$RUNNER_TEMP/target10-reviewed-model"
+          git -C "$RUNNER_TEMP/target10-reviewed-model" remote add origin https://github.com/yule4kamamchur-ai/ALFA.git
+          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin ca35fc13f8569d45beedf7b0894e068eab30985b
+          git -C "$RUNNER_TEMP/target10-reviewed-model" checkout --quiet --detach FETCH_HEAD
+          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == 'ca35fc13f8569d45beedf7b0894e068eab30985b' ]]
+      - name: Fetch bounded public immutable source history (no credentials)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN ALFA_SOURCE_READ_TOKEN
+          export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
+          timeout 120s git clone --quiet --filter=blob:none --no-checkout --depth=64 --single-branch --branch alfa-runtime https://github.com/yule4kamamchur-ai/ALFA.git "$RUNNER_TEMP/target10-public-source" >/dev/null 2>&1 || { echo HOLD_PUBLIC_SOURCE_FETCH; exit 3; }
+      - name: Verify exact source pair without App credentials
+        env:
+          TARGET10_ECONOMIC_PILOT: '${{ vars.TARGET10_ECONOMIC_PILOT }}'
+          TARGET10_ECONOMIC_BOOTSTRAP: '${{ vars.TARGET10_ECONOMIC_BOOTSTRAP }}'
+          TARGET10_APPROVED_ECONOMIC_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_BUILD }}'
+          TARGET10_APPROVED_ECONOMIC_MODEL_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_MODEL_BUILD }}'
+          TARGET10_SYNTHETIC_PILOT: '${{ vars.TARGET10_SYNTHETIC_PILOT }}'
+          TARGET10_PILOT_BOOTSTRAP: '${{ vars.TARGET10_PILOT_BOOTSTRAP }}'
+          TARGET10_KEY_DIAGNOSTIC_ENABLED: '${{ vars.TARGET10_KEY_DIAGNOSTIC_ENABLED }}'
+          REVIEWED_BUILD: '${{ inputs.reviewed_build }}'
+          ECONOMIC_MODE: '${{ inputs.mode }}'
+          ALFA_APPROVED_SOURCE_BUILD: '142d4b137c0a9dc8e9b486f9f6be730ee88f5ef9'
+        run: PYTHONPATH="$RUNNER_TEMP/target10-reviewed-model" python3 -B target10_economic_orchestrator.py proof
+  bootstrap:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'yule4kamamchur-ai/ALFA-TARGET10-ORCHESTRATOR' && github.repository_id == '1508186718' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1 && github.actor_id == '286479969' && github.triggering_actor == github.actor && github.sha == inputs.reviewed_build && success() && inputs.mode == 'bootstrap-economic-witness'
+    needs: source_proof
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    environment: target10-orchestrator-main
+    permissions:
+      contents: read
+    steps:
+      - name: Require protected economic approval before App access
+        shell: bash
+        env:
+          TARGET10_ECONOMIC_PILOT: '${{ vars.TARGET10_ECONOMIC_PILOT }}'
+          TARGET10_ECONOMIC_BOOTSTRAP: '${{ vars.TARGET10_ECONOMIC_BOOTSTRAP }}'
+          TARGET10_APPROVED_ECONOMIC_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_BUILD }}'
+          TARGET10_APPROVED_ECONOMIC_MODEL_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_MODEL_BUILD }}'
+          TARGET10_SYNTHETIC_PILOT: '${{ vars.TARGET10_SYNTHETIC_PILOT }}'
+          TARGET10_PILOT_BOOTSTRAP: '${{ vars.TARGET10_PILOT_BOOTSTRAP }}'
+          TARGET10_KEY_DIAGNOSTIC_ENABLED: '${{ vars.TARGET10_KEY_DIAGNOSTIC_ENABLED }}'
+          REVIEWED_BUILD: '${{ inputs.reviewed_build }}'
+          ECONOMIC_MODE: '${{ inputs.mode }}'
+          ALFA_APPROVED_SOURCE_BUILD: '142d4b137c0a9dc8e9b486f9f6be730ee88f5ef9'
+        run: |
+          set -euo pipefail
+          if [[ "${TARGET10_ECONOMIC_PILOT:-}" != 'true' || "${TARGET10_APPROVED_ECONOMIC_BUILD:-}" != "${GITHUB_SHA:-}" || ! "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ || "${TARGET10_APPROVED_ECONOMIC_MODEL_BUILD:-}" != 'ca35fc13f8569d45beedf7b0894e068eab30985b' || "${TARGET10_SYNTHETIC_PILOT:-}" != 'false' || "${TARGET10_PILOT_BOOTSTRAP:-}" != 'false' || "${TARGET10_KEY_DIAGNOSTIC_ENABLED:-}" != 'false' ]]; then
+            echo HOLD_ECONOMIC_PROTECTED_APPROVAL
+            exit 3
+          fi
+          if [[ "$ECONOMIC_MODE" == 'bootstrap-economic-witness' ]]; then
+            [[ "$TARGET10_ECONOMIC_BOOTSTRAP" == 'true' ]] || { echo HOLD_ECONOMIC_PROTECTED_BOOTSTRAP; exit 3; }
+          else
+            [[ "$TARGET10_ECONOMIC_BOOTSTRAP" == 'false' ]] || { echo HOLD_ECONOMIC_PROTECTED_BOOTSTRAP; exit 3; }
+          fi
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          ref: '${{ github.sha }}'
+          persist-credentials: false
+      - name: Fetch exact reviewed public model code (no credentials)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN ALFA_SOURCE_READ_TOKEN
+          export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
+          git init --quiet "$RUNNER_TEMP/target10-reviewed-model"
+          git -C "$RUNNER_TEMP/target10-reviewed-model" remote add origin https://github.com/yule4kamamchur-ai/ALFA.git
+          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin ca35fc13f8569d45beedf7b0894e068eab30985b
+          git -C "$RUNNER_TEMP/target10-reviewed-model" checkout --quiet --detach FETCH_HEAD
+          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == 'ca35fc13f8569d45beedf7b0894e068eab30985b' ]]
+      - name: Fetch bounded public immutable source history (no credentials)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN ALFA_SOURCE_READ_TOKEN
+          export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
+          timeout 120s git clone --quiet --filter=blob:none --no-checkout --depth=64 --single-branch --branch alfa-runtime https://github.com/yule4kamamchur-ai/ALFA.git "$RUNNER_TEMP/target10-public-source" >/dev/null 2>&1 || { echo HOLD_PUBLIC_SOURCE_FETCH; exit 3; }
+      - name: Dedicated private-custody App token (bootstrap)
+        id: custody_app
+        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        with:
+          app-id: '${{ secrets.TARGET10_CUSTODY_APP_ID }}'
+          private-key: '${{ secrets.TARGET10_CUSTODY_APP_PRIVATE_KEY }}'
+          owner: yule4kamamchur-ai
+          repositories: ALFA-TARGET10-CUSTODY
+          permission-contents: read
+          permission-issues: write
+      - name: Exact isolated economic bootstrap (no private output)
+        env:
+          TARGET10_ECONOMIC_PILOT: '${{ vars.TARGET10_ECONOMIC_PILOT }}'
+          TARGET10_ECONOMIC_BOOTSTRAP: '${{ vars.TARGET10_ECONOMIC_BOOTSTRAP }}'
+          TARGET10_APPROVED_ECONOMIC_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_BUILD }}'
+          TARGET10_APPROVED_ECONOMIC_MODEL_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_MODEL_BUILD }}'
+          TARGET10_SYNTHETIC_PILOT: '${{ vars.TARGET10_SYNTHETIC_PILOT }}'
+          TARGET10_PILOT_BOOTSTRAP: '${{ vars.TARGET10_PILOT_BOOTSTRAP }}'
+          TARGET10_KEY_DIAGNOSTIC_ENABLED: '${{ vars.TARGET10_KEY_DIAGNOSTIC_ENABLED }}'
+          REVIEWED_BUILD: '${{ inputs.reviewed_build }}'
+          ECONOMIC_MODE: '${{ inputs.mode }}'
+          ALFA_APPROVED_SOURCE_BUILD: '142d4b137c0a9dc8e9b486f9f6be730ee88f5ef9'
+          ECONOMIC_TOKEN: '${{ steps.custody_app.outputs.token }}'
+          ECONOMIC_INSTALLATION_ID: '${{ steps.custody_app.outputs.installation-id }}'
+          ECONOMIC_APP_SLUG: '${{ steps.custody_app.outputs.app-slug }}'
+          TARGET10_CUSTODY_INSTALLATION_ID: '${{ secrets.TARGET10_CUSTODY_INSTALLATION_ID }}'
+          TARGET10_CUSTODY_APP_SLUG: '${{ secrets.TARGET10_CUSTODY_APP_SLUG }}'
+          TARGET10_CUSTODY_APP_BOT_ID: '${{ secrets.TARGET10_CUSTODY_APP_BOT_ID }}'
+          TARGET10_PILOT_ISSUE_ID: '${{ secrets.TARGET10_PILOT_ISSUE_ID }}'
+          TARGET10_PILOT_ISSUE_NUMBER: '${{ secrets.TARGET10_PILOT_ISSUE_NUMBER }}'
+          TARGET10_ECONOMIC_ISSUE_ID: '${{ secrets.TARGET10_ECONOMIC_ISSUE_ID }}'
+          TARGET10_ECONOMIC_ISSUE_NUMBER: '${{ secrets.TARGET10_ECONOMIC_ISSUE_NUMBER }}'
+          TARGET10_ECONOMIC_INITIAL_HEAD: '${{ secrets.TARGET10_ECONOMIC_INITIAL_HEAD }}'
+          TARGET10_ECONOMIC_GENESIS_DIGEST: '${{ secrets.TARGET10_ECONOMIC_GENESIS_DIGEST }}'
+          TARGET10_EXTERNAL_CHECKPOINT_SEQ: '${{ secrets.TARGET10_EXTERNAL_CHECKPOINT_SEQ }}'
+          TARGET10_EXTERNAL_CHECKPOINT_HEAD: '${{ secrets.TARGET10_EXTERNAL_CHECKPOINT_HEAD }}'
+          TARGET10_EXTERNAL_CHECKPOINT_ACK: '${{ secrets.TARGET10_EXTERNAL_CHECKPOINT_ACK }}'
+        run: PYTHONPATH="$RUNNER_TEMP/target10-reviewed-model" python3 -B target10_economic_orchestrator.py bootstrap
+  reserve:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'yule4kamamchur-ai/ALFA-TARGET10-ORCHESTRATOR' && github.repository_id == '1508186718' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1 && github.actor_id == '286479969' && github.triggering_actor == github.actor && github.sha == inputs.reviewed_build && success() && inputs.mode == 'one-economic-cycle'
+    needs: source_proof
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    environment: target10-orchestrator-main
+    permissions:
+      contents: read
+    steps:
+      - name: Require protected economic approval before App access
+        shell: bash
+        env:
+          TARGET10_ECONOMIC_PILOT: '${{ vars.TARGET10_ECONOMIC_PILOT }}'
+          TARGET10_ECONOMIC_BOOTSTRAP: '${{ vars.TARGET10_ECONOMIC_BOOTSTRAP }}'
+          TARGET10_APPROVED_ECONOMIC_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_BUILD }}'
+          TARGET10_APPROVED_ECONOMIC_MODEL_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_MODEL_BUILD }}'
+          TARGET10_SYNTHETIC_PILOT: '${{ vars.TARGET10_SYNTHETIC_PILOT }}'
+          TARGET10_PILOT_BOOTSTRAP: '${{ vars.TARGET10_PILOT_BOOTSTRAP }}'
+          TARGET10_KEY_DIAGNOSTIC_ENABLED: '${{ vars.TARGET10_KEY_DIAGNOSTIC_ENABLED }}'
+          REVIEWED_BUILD: '${{ inputs.reviewed_build }}'
+          ECONOMIC_MODE: '${{ inputs.mode }}'
+          ALFA_APPROVED_SOURCE_BUILD: '142d4b137c0a9dc8e9b486f9f6be730ee88f5ef9'
+        run: |
+          set -euo pipefail
+          if [[ "${TARGET10_ECONOMIC_PILOT:-}" != 'true' || "${TARGET10_APPROVED_ECONOMIC_BUILD:-}" != "${GITHUB_SHA:-}" || ! "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ || "${TARGET10_APPROVED_ECONOMIC_MODEL_BUILD:-}" != 'ca35fc13f8569d45beedf7b0894e068eab30985b' || "${TARGET10_SYNTHETIC_PILOT:-}" != 'false' || "${TARGET10_PILOT_BOOTSTRAP:-}" != 'false' || "${TARGET10_KEY_DIAGNOSTIC_ENABLED:-}" != 'false' ]]; then
+            echo HOLD_ECONOMIC_PROTECTED_APPROVAL
+            exit 3
+          fi
+          if [[ "$ECONOMIC_MODE" == 'bootstrap-economic-witness' ]]; then
+            [[ "$TARGET10_ECONOMIC_BOOTSTRAP" == 'true' ]] || { echo HOLD_ECONOMIC_PROTECTED_BOOTSTRAP; exit 3; }
+          else
+            [[ "$TARGET10_ECONOMIC_BOOTSTRAP" == 'false' ]] || { echo HOLD_ECONOMIC_PROTECTED_BOOTSTRAP; exit 3; }
+          fi
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          ref: '${{ github.sha }}'
+          persist-credentials: false
+      - name: Fetch exact reviewed public model code (no credentials)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN ALFA_SOURCE_READ_TOKEN
+          export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
+          git init --quiet "$RUNNER_TEMP/target10-reviewed-model"
+          git -C "$RUNNER_TEMP/target10-reviewed-model" remote add origin https://github.com/yule4kamamchur-ai/ALFA.git
+          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin ca35fc13f8569d45beedf7b0894e068eab30985b
+          git -C "$RUNNER_TEMP/target10-reviewed-model" checkout --quiet --detach FETCH_HEAD
+          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == 'ca35fc13f8569d45beedf7b0894e068eab30985b' ]]
+      - name: Fetch bounded public immutable source history (no credentials)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN ALFA_SOURCE_READ_TOKEN
+          export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
+          timeout 120s git clone --quiet --filter=blob:none --no-checkout --depth=64 --single-branch --branch alfa-runtime https://github.com/yule4kamamchur-ai/ALFA.git "$RUNNER_TEMP/target10-public-source" >/dev/null 2>&1 || { echo HOLD_PUBLIC_SOURCE_FETCH; exit 3; }
+      - name: Dedicated private-custody App token (reserve)
+        id: custody_app
+        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        with:
+          app-id: '${{ secrets.TARGET10_CUSTODY_APP_ID }}'
+          private-key: '${{ secrets.TARGET10_CUSTODY_APP_PRIVATE_KEY }}'
+          owner: yule4kamamchur-ai
+          repositories: ALFA-TARGET10-CUSTODY
+          permission-contents: read
+          permission-issues: write
+      - name: Exact isolated economic reserve (no private output)
+        env:
+          TARGET10_ECONOMIC_PILOT: '${{ vars.TARGET10_ECONOMIC_PILOT }}'
+          TARGET10_ECONOMIC_BOOTSTRAP: '${{ vars.TARGET10_ECONOMIC_BOOTSTRAP }}'
+          TARGET10_APPROVED_ECONOMIC_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_BUILD }}'
+          TARGET10_APPROVED_ECONOMIC_MODEL_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_MODEL_BUILD }}'
+          TARGET10_SYNTHETIC_PILOT: '${{ vars.TARGET10_SYNTHETIC_PILOT }}'
+          TARGET10_PILOT_BOOTSTRAP: '${{ vars.TARGET10_PILOT_BOOTSTRAP }}'
+          TARGET10_KEY_DIAGNOSTIC_ENABLED: '${{ vars.TARGET10_KEY_DIAGNOSTIC_ENABLED }}'
+          REVIEWED_BUILD: '${{ inputs.reviewed_build }}'
+          ECONOMIC_MODE: '${{ inputs.mode }}'
+          ALFA_APPROVED_SOURCE_BUILD: '142d4b137c0a9dc8e9b486f9f6be730ee88f5ef9'
+          ECONOMIC_TOKEN: '${{ steps.custody_app.outputs.token }}'
+          ECONOMIC_INSTALLATION_ID: '${{ steps.custody_app.outputs.installation-id }}'
+          ECONOMIC_APP_SLUG: '${{ steps.custody_app.outputs.app-slug }}'
+          TARGET10_CUSTODY_INSTALLATION_ID: '${{ secrets.TARGET10_CUSTODY_INSTALLATION_ID }}'
+          TARGET10_CUSTODY_APP_SLUG: '${{ secrets.TARGET10_CUSTODY_APP_SLUG }}'
+          TARGET10_CUSTODY_APP_BOT_ID: '${{ secrets.TARGET10_CUSTODY_APP_BOT_ID }}'
+          TARGET10_PILOT_ISSUE_ID: '${{ secrets.TARGET10_PILOT_ISSUE_ID }}'
+          TARGET10_PILOT_ISSUE_NUMBER: '${{ secrets.TARGET10_PILOT_ISSUE_NUMBER }}'
+          TARGET10_ECONOMIC_ISSUE_ID: '${{ secrets.TARGET10_ECONOMIC_ISSUE_ID }}'
+          TARGET10_ECONOMIC_ISSUE_NUMBER: '${{ secrets.TARGET10_ECONOMIC_ISSUE_NUMBER }}'
+          TARGET10_ECONOMIC_INITIAL_HEAD: '${{ secrets.TARGET10_ECONOMIC_INITIAL_HEAD }}'
+          TARGET10_ECONOMIC_GENESIS_DIGEST: '${{ secrets.TARGET10_ECONOMIC_GENESIS_DIGEST }}'
+          TARGET10_EXTERNAL_CHECKPOINT_SEQ: '${{ secrets.TARGET10_EXTERNAL_CHECKPOINT_SEQ }}'
+          TARGET10_EXTERNAL_CHECKPOINT_HEAD: '${{ secrets.TARGET10_EXTERNAL_CHECKPOINT_HEAD }}'
+          TARGET10_EXTERNAL_CHECKPOINT_ACK: '${{ secrets.TARGET10_EXTERNAL_CHECKPOINT_ACK }}'
+        run: PYTHONPATH="$RUNNER_TEMP/target10-reviewed-model" python3 -B target10_economic_orchestrator.py reserve
+  append:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'yule4kamamchur-ai/ALFA-TARGET10-ORCHESTRATOR' && github.repository_id == '1508186718' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1 && github.actor_id == '286479969' && github.triggering_actor == github.actor && github.sha == inputs.reviewed_build && success() && inputs.mode == 'one-economic-cycle'
+    needs: reserve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    environment: target10-orchestrator-main
+    permissions:
+      contents: read
+    steps:
+      - name: Require protected economic approval before App access
+        shell: bash
+        env:
+          TARGET10_ECONOMIC_PILOT: '${{ vars.TARGET10_ECONOMIC_PILOT }}'
+          TARGET10_ECONOMIC_BOOTSTRAP: '${{ vars.TARGET10_ECONOMIC_BOOTSTRAP }}'
+          TARGET10_APPROVED_ECONOMIC_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_BUILD }}'
+          TARGET10_APPROVED_ECONOMIC_MODEL_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_MODEL_BUILD }}'
+          TARGET10_SYNTHETIC_PILOT: '${{ vars.TARGET10_SYNTHETIC_PILOT }}'
+          TARGET10_PILOT_BOOTSTRAP: '${{ vars.TARGET10_PILOT_BOOTSTRAP }}'
+          TARGET10_KEY_DIAGNOSTIC_ENABLED: '${{ vars.TARGET10_KEY_DIAGNOSTIC_ENABLED }}'
+          REVIEWED_BUILD: '${{ inputs.reviewed_build }}'
+          ECONOMIC_MODE: '${{ inputs.mode }}'
+          ALFA_APPROVED_SOURCE_BUILD: '142d4b137c0a9dc8e9b486f9f6be730ee88f5ef9'
+        run: |
+          set -euo pipefail
+          if [[ "${TARGET10_ECONOMIC_PILOT:-}" != 'true' || "${TARGET10_APPROVED_ECONOMIC_BUILD:-}" != "${GITHUB_SHA:-}" || ! "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ || "${TARGET10_APPROVED_ECONOMIC_MODEL_BUILD:-}" != 'ca35fc13f8569d45beedf7b0894e068eab30985b' || "${TARGET10_SYNTHETIC_PILOT:-}" != 'false' || "${TARGET10_PILOT_BOOTSTRAP:-}" != 'false' || "${TARGET10_KEY_DIAGNOSTIC_ENABLED:-}" != 'false' ]]; then
+            echo HOLD_ECONOMIC_PROTECTED_APPROVAL
+            exit 3
+          fi
+          if [[ "$ECONOMIC_MODE" == 'bootstrap-economic-witness' ]]; then
+            [[ "$TARGET10_ECONOMIC_BOOTSTRAP" == 'true' ]] || { echo HOLD_ECONOMIC_PROTECTED_BOOTSTRAP; exit 3; }
+          else
+            [[ "$TARGET10_ECONOMIC_BOOTSTRAP" == 'false' ]] || { echo HOLD_ECONOMIC_PROTECTED_BOOTSTRAP; exit 3; }
+          fi
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          ref: '${{ github.sha }}'
+          persist-credentials: false
+      - name: Fetch exact reviewed public model code (no credentials)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN ALFA_SOURCE_READ_TOKEN
+          export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
+          git init --quiet "$RUNNER_TEMP/target10-reviewed-model"
+          git -C "$RUNNER_TEMP/target10-reviewed-model" remote add origin https://github.com/yule4kamamchur-ai/ALFA.git
+          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin ca35fc13f8569d45beedf7b0894e068eab30985b
+          git -C "$RUNNER_TEMP/target10-reviewed-model" checkout --quiet --detach FETCH_HEAD
+          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == 'ca35fc13f8569d45beedf7b0894e068eab30985b' ]]
+      - name: Fetch bounded public immutable source history (no credentials)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN ALFA_SOURCE_READ_TOKEN
+          export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
+          timeout 120s git clone --quiet --filter=blob:none --no-checkout --depth=64 --single-branch --branch alfa-runtime https://github.com/yule4kamamchur-ai/ALFA.git "$RUNNER_TEMP/target10-public-source" >/dev/null 2>&1 || { echo HOLD_PUBLIC_SOURCE_FETCH; exit 3; }
+      - name: Dedicated private-custody App token (append)
+        id: custody_app
+        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        with:
+          app-id: '${{ secrets.TARGET10_CUSTODY_APP_ID }}'
+          private-key: '${{ secrets.TARGET10_CUSTODY_APP_PRIVATE_KEY }}'
+          owner: yule4kamamchur-ai
+          repositories: ALFA-TARGET10-CUSTODY
+          permission-contents: write
+          permission-issues: read
+      - name: Exact isolated economic append (no private output)
+        env:
+          TARGET10_ECONOMIC_PILOT: '${{ vars.TARGET10_ECONOMIC_PILOT }}'
+          TARGET10_ECONOMIC_BOOTSTRAP: '${{ vars.TARGET10_ECONOMIC_BOOTSTRAP }}'
+          TARGET10_APPROVED_ECONOMIC_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_BUILD }}'
+          TARGET10_APPROVED_ECONOMIC_MODEL_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_MODEL_BUILD }}'
+          TARGET10_SYNTHETIC_PILOT: '${{ vars.TARGET10_SYNTHETIC_PILOT }}'
+          TARGET10_PILOT_BOOTSTRAP: '${{ vars.TARGET10_PILOT_BOOTSTRAP }}'
+          TARGET10_KEY_DIAGNOSTIC_ENABLED: '${{ vars.TARGET10_KEY_DIAGNOSTIC_ENABLED }}'
+          REVIEWED_BUILD: '${{ inputs.reviewed_build }}'
+          ECONOMIC_MODE: '${{ inputs.mode }}'
+          ALFA_APPROVED_SOURCE_BUILD: '142d4b137c0a9dc8e9b486f9f6be730ee88f5ef9'
+          ECONOMIC_TOKEN: '${{ steps.custody_app.outputs.token }}'
+          ECONOMIC_INSTALLATION_ID: '${{ steps.custody_app.outputs.installation-id }}'
+          ECONOMIC_APP_SLUG: '${{ steps.custody_app.outputs.app-slug }}'
+          TARGET10_CUSTODY_INSTALLATION_ID: '${{ secrets.TARGET10_CUSTODY_INSTALLATION_ID }}'
+          TARGET10_CUSTODY_APP_SLUG: '${{ secrets.TARGET10_CUSTODY_APP_SLUG }}'
+          TARGET10_CUSTODY_APP_BOT_ID: '${{ secrets.TARGET10_CUSTODY_APP_BOT_ID }}'
+          TARGET10_PILOT_ISSUE_ID: '${{ secrets.TARGET10_PILOT_ISSUE_ID }}'
+          TARGET10_PILOT_ISSUE_NUMBER: '${{ secrets.TARGET10_PILOT_ISSUE_NUMBER }}'
+          TARGET10_ECONOMIC_ISSUE_ID: '${{ secrets.TARGET10_ECONOMIC_ISSUE_ID }}'
+          TARGET10_ECONOMIC_ISSUE_NUMBER: '${{ secrets.TARGET10_ECONOMIC_ISSUE_NUMBER }}'
+          TARGET10_ECONOMIC_INITIAL_HEAD: '${{ secrets.TARGET10_ECONOMIC_INITIAL_HEAD }}'
+          TARGET10_ECONOMIC_GENESIS_DIGEST: '${{ secrets.TARGET10_ECONOMIC_GENESIS_DIGEST }}'
+          TARGET10_EXTERNAL_CHECKPOINT_SEQ: '${{ secrets.TARGET10_EXTERNAL_CHECKPOINT_SEQ }}'
+          TARGET10_EXTERNAL_CHECKPOINT_HEAD: '${{ secrets.TARGET10_EXTERNAL_CHECKPOINT_HEAD }}'
+          TARGET10_EXTERNAL_CHECKPOINT_ACK: '${{ secrets.TARGET10_EXTERNAL_CHECKPOINT_ACK }}'
+        run: PYTHONPATH="$RUNNER_TEMP/target10-reviewed-model" python3 -B target10_economic_orchestrator.py append
+  ack:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'yule4kamamchur-ai/ALFA-TARGET10-ORCHESTRATOR' && github.repository_id == '1508186718' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1 && github.actor_id == '286479969' && github.triggering_actor == github.actor && github.sha == inputs.reviewed_build && success() && inputs.mode == 'one-economic-cycle'
+    needs: append
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    environment: target10-orchestrator-main
+    permissions:
+      contents: read
+    steps:
+      - name: Require protected economic approval before App access
+        shell: bash
+        env:
+          TARGET10_ECONOMIC_PILOT: '${{ vars.TARGET10_ECONOMIC_PILOT }}'
+          TARGET10_ECONOMIC_BOOTSTRAP: '${{ vars.TARGET10_ECONOMIC_BOOTSTRAP }}'
+          TARGET10_APPROVED_ECONOMIC_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_BUILD }}'
+          TARGET10_APPROVED_ECONOMIC_MODEL_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_MODEL_BUILD }}'
+          TARGET10_SYNTHETIC_PILOT: '${{ vars.TARGET10_SYNTHETIC_PILOT }}'
+          TARGET10_PILOT_BOOTSTRAP: '${{ vars.TARGET10_PILOT_BOOTSTRAP }}'
+          TARGET10_KEY_DIAGNOSTIC_ENABLED: '${{ vars.TARGET10_KEY_DIAGNOSTIC_ENABLED }}'
+          REVIEWED_BUILD: '${{ inputs.reviewed_build }}'
+          ECONOMIC_MODE: '${{ inputs.mode }}'
+          ALFA_APPROVED_SOURCE_BUILD: '142d4b137c0a9dc8e9b486f9f6be730ee88f5ef9'
+        run: |
+          set -euo pipefail
+          if [[ "${TARGET10_ECONOMIC_PILOT:-}" != 'true' || "${TARGET10_APPROVED_ECONOMIC_BUILD:-}" != "${GITHUB_SHA:-}" || ! "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ || "${TARGET10_APPROVED_ECONOMIC_MODEL_BUILD:-}" != 'ca35fc13f8569d45beedf7b0894e068eab30985b' || "${TARGET10_SYNTHETIC_PILOT:-}" != 'false' || "${TARGET10_PILOT_BOOTSTRAP:-}" != 'false' || "${TARGET10_KEY_DIAGNOSTIC_ENABLED:-}" != 'false' ]]; then
+            echo HOLD_ECONOMIC_PROTECTED_APPROVAL
+            exit 3
+          fi
+          if [[ "$ECONOMIC_MODE" == 'bootstrap-economic-witness' ]]; then
+            [[ "$TARGET10_ECONOMIC_BOOTSTRAP" == 'true' ]] || { echo HOLD_ECONOMIC_PROTECTED_BOOTSTRAP; exit 3; }
+          else
+            [[ "$TARGET10_ECONOMIC_BOOTSTRAP" == 'false' ]] || { echo HOLD_ECONOMIC_PROTECTED_BOOTSTRAP; exit 3; }
+          fi
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          ref: '${{ github.sha }}'
+          persist-credentials: false
+      - name: Fetch exact reviewed public model code (no credentials)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN ALFA_SOURCE_READ_TOKEN
+          export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
+          git init --quiet "$RUNNER_TEMP/target10-reviewed-model"
+          git -C "$RUNNER_TEMP/target10-reviewed-model" remote add origin https://github.com/yule4kamamchur-ai/ALFA.git
+          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin ca35fc13f8569d45beedf7b0894e068eab30985b
+          git -C "$RUNNER_TEMP/target10-reviewed-model" checkout --quiet --detach FETCH_HEAD
+          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == 'ca35fc13f8569d45beedf7b0894e068eab30985b' ]]
+      - name: Fetch bounded public immutable source history (no credentials)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN ALFA_SOURCE_READ_TOKEN
+          export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
+          timeout 120s git clone --quiet --filter=blob:none --no-checkout --depth=64 --single-branch --branch alfa-runtime https://github.com/yule4kamamchur-ai/ALFA.git "$RUNNER_TEMP/target10-public-source" >/dev/null 2>&1 || { echo HOLD_PUBLIC_SOURCE_FETCH; exit 3; }
+      - name: Dedicated private-custody App token (ack)
+        id: custody_app
+        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        with:
+          app-id: '${{ secrets.TARGET10_CUSTODY_APP_ID }}'
+          private-key: '${{ secrets.TARGET10_CUSTODY_APP_PRIVATE_KEY }}'
+          owner: yule4kamamchur-ai
+          repositories: ALFA-TARGET10-CUSTODY
+          permission-contents: read
+          permission-issues: write
+      - name: Exact isolated economic ack (no private output)
+        env:
+          TARGET10_ECONOMIC_PILOT: '${{ vars.TARGET10_ECONOMIC_PILOT }}'
+          TARGET10_ECONOMIC_BOOTSTRAP: '${{ vars.TARGET10_ECONOMIC_BOOTSTRAP }}'
+          TARGET10_APPROVED_ECONOMIC_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_BUILD }}'
+          TARGET10_APPROVED_ECONOMIC_MODEL_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_MODEL_BUILD }}'
+          TARGET10_SYNTHETIC_PILOT: '${{ vars.TARGET10_SYNTHETIC_PILOT }}'
+          TARGET10_PILOT_BOOTSTRAP: '${{ vars.TARGET10_PILOT_BOOTSTRAP }}'
+          TARGET10_KEY_DIAGNOSTIC_ENABLED: '${{ vars.TARGET10_KEY_DIAGNOSTIC_ENABLED }}'
+          REVIEWED_BUILD: '${{ inputs.reviewed_build }}'
+          ECONOMIC_MODE: '${{ inputs.mode }}'
+          ALFA_APPROVED_SOURCE_BUILD: '142d4b137c0a9dc8e9b486f9f6be730ee88f5ef9'
+          ECONOMIC_TOKEN: '${{ steps.custody_app.outputs.token }}'
+          ECONOMIC_INSTALLATION_ID: '${{ steps.custody_app.outputs.installation-id }}'
+          ECONOMIC_APP_SLUG: '${{ steps.custody_app.outputs.app-slug }}'
+          TARGET10_CUSTODY_INSTALLATION_ID: '${{ secrets.TARGET10_CUSTODY_INSTALLATION_ID }}'
+          TARGET10_CUSTODY_APP_SLUG: '${{ secrets.TARGET10_CUSTODY_APP_SLUG }}'
+          TARGET10_CUSTODY_APP_BOT_ID: '${{ secrets.TARGET10_CUSTODY_APP_BOT_ID }}'
+          TARGET10_PILOT_ISSUE_ID: '${{ secrets.TARGET10_PILOT_ISSUE_ID }}'
+          TARGET10_PILOT_ISSUE_NUMBER: '${{ secrets.TARGET10_PILOT_ISSUE_NUMBER }}'
+          TARGET10_ECONOMIC_ISSUE_ID: '${{ secrets.TARGET10_ECONOMIC_ISSUE_ID }}'
+          TARGET10_ECONOMIC_ISSUE_NUMBER: '${{ secrets.TARGET10_ECONOMIC_ISSUE_NUMBER }}'
+          TARGET10_ECONOMIC_INITIAL_HEAD: '${{ secrets.TARGET10_ECONOMIC_INITIAL_HEAD }}'
+          TARGET10_ECONOMIC_GENESIS_DIGEST: '${{ secrets.TARGET10_ECONOMIC_GENESIS_DIGEST }}'
+          TARGET10_EXTERNAL_CHECKPOINT_SEQ: '${{ secrets.TARGET10_EXTERNAL_CHECKPOINT_SEQ }}'
+          TARGET10_EXTERNAL_CHECKPOINT_HEAD: '${{ secrets.TARGET10_EXTERNAL_CHECKPOINT_HEAD }}'
+          TARGET10_EXTERNAL_CHECKPOINT_ACK: '${{ secrets.TARGET10_EXTERNAL_CHECKPOINT_ACK }}'
+        run: PYTHONPATH="$RUNNER_TEMP/target10-reviewed-model" python3 -B target10_economic_orchestrator.py ack
+  inspect:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'yule4kamamchur-ai/ALFA-TARGET10-ORCHESTRATOR' && github.repository_id == '1508186718' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1 && github.actor_id == '286479969' && github.triggering_actor == github.actor && github.sha == inputs.reviewed_build && success() && inputs.mode == 'inspect-economic-recovery'
+    needs: source_proof
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    environment: target10-orchestrator-main
+    permissions:
+      contents: read
+    steps:
+      - name: Require protected economic approval before App access
+        shell: bash
+        env:
+          TARGET10_ECONOMIC_PILOT: '${{ vars.TARGET10_ECONOMIC_PILOT }}'
+          TARGET10_ECONOMIC_BOOTSTRAP: '${{ vars.TARGET10_ECONOMIC_BOOTSTRAP }}'
+          TARGET10_APPROVED_ECONOMIC_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_BUILD }}'
+          TARGET10_APPROVED_ECONOMIC_MODEL_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_MODEL_BUILD }}'
+          TARGET10_SYNTHETIC_PILOT: '${{ vars.TARGET10_SYNTHETIC_PILOT }}'
+          TARGET10_PILOT_BOOTSTRAP: '${{ vars.TARGET10_PILOT_BOOTSTRAP }}'
+          TARGET10_KEY_DIAGNOSTIC_ENABLED: '${{ vars.TARGET10_KEY_DIAGNOSTIC_ENABLED }}'
+          REVIEWED_BUILD: '${{ inputs.reviewed_build }}'
+          ECONOMIC_MODE: '${{ inputs.mode }}'
+          ALFA_APPROVED_SOURCE_BUILD: '142d4b137c0a9dc8e9b486f9f6be730ee88f5ef9'
+        run: |
+          set -euo pipefail
+          if [[ "${TARGET10_ECONOMIC_PILOT:-}" != 'true' || "${TARGET10_APPROVED_ECONOMIC_BUILD:-}" != "${GITHUB_SHA:-}" || ! "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ || "${TARGET10_APPROVED_ECONOMIC_MODEL_BUILD:-}" != 'ca35fc13f8569d45beedf7b0894e068eab30985b' || "${TARGET10_SYNTHETIC_PILOT:-}" != 'false' || "${TARGET10_PILOT_BOOTSTRAP:-}" != 'false' || "${TARGET10_KEY_DIAGNOSTIC_ENABLED:-}" != 'false' ]]; then
+            echo HOLD_ECONOMIC_PROTECTED_APPROVAL
+            exit 3
+          fi
+          if [[ "$ECONOMIC_MODE" == 'bootstrap-economic-witness' ]]; then
+            [[ "$TARGET10_ECONOMIC_BOOTSTRAP" == 'true' ]] || { echo HOLD_ECONOMIC_PROTECTED_BOOTSTRAP; exit 3; }
+          else
+            [[ "$TARGET10_ECONOMIC_BOOTSTRAP" == 'false' ]] || { echo HOLD_ECONOMIC_PROTECTED_BOOTSTRAP; exit 3; }
+          fi
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          ref: '${{ github.sha }}'
+          persist-credentials: false
+      - name: Fetch exact reviewed public model code (no credentials)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN ALFA_SOURCE_READ_TOKEN
+          export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
+          git init --quiet "$RUNNER_TEMP/target10-reviewed-model"
+          git -C "$RUNNER_TEMP/target10-reviewed-model" remote add origin https://github.com/yule4kamamchur-ai/ALFA.git
+          timeout 90s git -C "$RUNNER_TEMP/target10-reviewed-model" fetch --quiet --depth=1 --no-tags origin ca35fc13f8569d45beedf7b0894e068eab30985b
+          git -C "$RUNNER_TEMP/target10-reviewed-model" checkout --quiet --detach FETCH_HEAD
+          [[ "$(git -C "$RUNNER_TEMP/target10-reviewed-model" rev-parse HEAD)" == 'ca35fc13f8569d45beedf7b0894e068eab30985b' ]]
+      - name: Fetch bounded public immutable source history (no credentials)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN ALFA_SOURCE_READ_TOKEN
+          export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_ASKPASS=/bin/false
+          timeout 120s git clone --quiet --filter=blob:none --no-checkout --depth=64 --single-branch --branch alfa-runtime https://github.com/yule4kamamchur-ai/ALFA.git "$RUNNER_TEMP/target10-public-source" >/dev/null 2>&1 || { echo HOLD_PUBLIC_SOURCE_FETCH; exit 3; }
+      - name: Dedicated private-custody App token (inspect)
+        id: custody_app
+        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        with:
+          app-id: '${{ secrets.TARGET10_CUSTODY_APP_ID }}'
+          private-key: '${{ secrets.TARGET10_CUSTODY_APP_PRIVATE_KEY }}'
+          owner: yule4kamamchur-ai
+          repositories: ALFA-TARGET10-CUSTODY
+          permission-contents: read
+          permission-issues: read
+      - name: Exact isolated economic inspect (no private output)
+        env:
+          TARGET10_ECONOMIC_PILOT: '${{ vars.TARGET10_ECONOMIC_PILOT }}'
+          TARGET10_ECONOMIC_BOOTSTRAP: '${{ vars.TARGET10_ECONOMIC_BOOTSTRAP }}'
+          TARGET10_APPROVED_ECONOMIC_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_BUILD }}'
+          TARGET10_APPROVED_ECONOMIC_MODEL_BUILD: '${{ vars.TARGET10_APPROVED_ECONOMIC_MODEL_BUILD }}'
+          TARGET10_SYNTHETIC_PILOT: '${{ vars.TARGET10_SYNTHETIC_PILOT }}'
+          TARGET10_PILOT_BOOTSTRAP: '${{ vars.TARGET10_PILOT_BOOTSTRAP }}'
+          TARGET10_KEY_DIAGNOSTIC_ENABLED: '${{ vars.TARGET10_KEY_DIAGNOSTIC_ENABLED }}'
+          REVIEWED_BUILD: '${{ inputs.reviewed_build }}'
+          ECONOMIC_MODE: '${{ inputs.mode }}'
+          ALFA_APPROVED_SOURCE_BUILD: '142d4b137c0a9dc8e9b486f9f6be730ee88f5ef9'
+          ECONOMIC_TOKEN: '${{ steps.custody_app.outputs.token }}'
+          ECONOMIC_INSTALLATION_ID: '${{ steps.custody_app.outputs.installation-id }}'
+          ECONOMIC_APP_SLUG: '${{ steps.custody_app.outputs.app-slug }}'
+          TARGET10_CUSTODY_INSTALLATION_ID: '${{ secrets.TARGET10_CUSTODY_INSTALLATION_ID }}'
+          TARGET10_CUSTODY_APP_SLUG: '${{ secrets.TARGET10_CUSTODY_APP_SLUG }}'
+          TARGET10_CUSTODY_APP_BOT_ID: '${{ secrets.TARGET10_CUSTODY_APP_BOT_ID }}'
+          TARGET10_PILOT_ISSUE_ID: '${{ secrets.TARGET10_PILOT_ISSUE_ID }}'
+          TARGET10_PILOT_ISSUE_NUMBER: '${{ secrets.TARGET10_PILOT_ISSUE_NUMBER }}'
+          TARGET10_ECONOMIC_ISSUE_ID: '${{ secrets.TARGET10_ECONOMIC_ISSUE_ID }}'
+          TARGET10_ECONOMIC_ISSUE_NUMBER: '${{ secrets.TARGET10_ECONOMIC_ISSUE_NUMBER }}'
+          TARGET10_ECONOMIC_INITIAL_HEAD: '${{ secrets.TARGET10_ECONOMIC_INITIAL_HEAD }}'
+          TARGET10_ECONOMIC_GENESIS_DIGEST: '${{ secrets.TARGET10_ECONOMIC_GENESIS_DIGEST }}'
+          TARGET10_EXTERNAL_CHECKPOINT_SEQ: '${{ secrets.TARGET10_EXTERNAL_CHECKPOINT_SEQ }}'
+          TARGET10_EXTERNAL_CHECKPOINT_HEAD: '${{ secrets.TARGET10_EXTERNAL_CHECKPOINT_HEAD }}'
+          TARGET10_EXTERNAL_CHECKPOINT_ACK: '${{ secrets.TARGET10_EXTERNAL_CHECKPOINT_ACK }}'
+        run: PYTHONPATH="$RUNNER_TEMP/target10-reviewed-model" python3 -B target10_economic_orchestrator.py inspect
